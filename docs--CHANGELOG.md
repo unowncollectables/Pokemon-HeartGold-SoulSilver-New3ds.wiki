@@ -1,0 +1,35 @@
+> From [`docs/CHANGELOG.md`](https://github.com/unowncollectables/Pokemon-HeartGold-SoulSilver-New3ds/blob/98cfe184bec10c0d96b17210d65e5743ddd279e8/docs/CHANGELOG.md) at `98cfe18`.
+
+# Changelog
+
+Short summary of what the port can do. The full per-run development log (every fix and experiment, 2026-10-25 to 2026-11-18) is kept in [archive/CHANGELOG-dev-log-2026-11-18.md](docs--archive--CHANGELOG-dev-log-2026-11-18). Current state: [HANDOFF.md](Current-Handoff).
+
+## Unreleased
+
+- Complete project wiki: player guides, settings, saves, wireless, HeartGold, troubleshooting, all repository Markdown guides and tool READMEs, full settings reference, policies, and labeled historical archives. `scripts/build_wiki.py` exports pinned source pages and validates local page links; see [wiki maintenance](docs--WIKI).
+
+- Finder readability (#566): count and time-filter rows, result separators and paging footer leave room for full glyphs. LIST hides map controls and markers that covered its first result. Built and checked in LOTUS/CITnLO; hardware validation remains open.
+
+- Hunt stats (ZR): now a sharp tabbed overlay in the battle companion style while the field keeps running (it used to freeze the game). HUNT page shows chance so far, 50%/90% marks, encounters to go and pace; Up/Down flips species; X pins a species as your hunt, Y lets you pick any species, RESET (tap twice) clears one. TOTALS, TOP, RECENT and SHINY pages. Unbuilt.
+- Battle companion: Y opens a sharp tabbed overlay while the battle keeps running. Tap or swipe through available info, catch, hunt, damage and trainer-party pages. FIGHT effectiveness hints and finder LIST rows have also been refreshed (PR #565); broader hardware coverage remains open.
+- Exploration: finder LIST with true-colour species icons, encounter-slot chances and time filters; AREAS page for map sub-areas and separate visit tracking. Smoother map panning, consistent cards and faster tab swaps (PRs #555, #557, #559–#562).
+- Visible wilds: groups, NPC avoidance, post-battle scattering and Safari Zone support (PRs #550, #552, #563). Shore encounters use the land-battle path; the water-battle intro has been repaired (#553–#554).
+
+- Sharp game text (patch 0289, untested on hardware): the game's text windows on both screens, in every scene (dialogue, menus, battle messages, battle move names and HP box names, party, bag, summary, title menu), draw their text at the 3DS resolution (1 font pixel = 1 screen pixel) instead of DS text stretched 1.25x. The text pixels are taken out of the copy that goes to VRAM (the game's own window buffer is untouched) and drawn by native layers on each screen; where a screen cannot show the layer the text goes straight back into the picture. Settings > Display "Sharp game text", default ON, applies at once. Log: [GTEXT].
+- Sharp bottom-screen text: the Bottom menu panel and the L+R+Y settings menu draw their text at the 3DS resolution (320x240) instead of stretching DS-size text 1.25x. Settings > Display "Sharp text", default ON. Platform only.
+- Soft-reset / exit teardown (run 934, platform-only): once-guard `P3DS_SoftReset`; join engine B / c1, g3thr and par workers before freeing game heap or GPU state. Save sync/backup order unchanged. See HANDOFF.md.
+
+## 2026-11 release state
+
+- **Speed:** about 60 fps in mono and close to it in stereo 3D (#517-#540). GPU right eye, hidden-rows skip, 3D state cache and screen hand-off are always on.
+- **Settings:** trimmed to the player menu (L+R+Y). The tuned setup is the default, so no `config.txt` editing is needed.
+- **Online:** GTS (Poké Classic, optional StarMe server), Mystery Gift, Union Room trades (battles still need a two-console test), and Pokéwalker over the New 3DS infrared port.
+- **Touch screen:** Pokégear panel with Johto map, party, bag, radio, roamer and breeding trackers, Contest helper and Tap to Fly.
+- **Display:** stereoscopic 3D, Wide view, wide layouts, sharper title, living world with seasons and weather.
+- **Extras:** hunt stats, damage check, achievements (never written to the save), Scratch-Off, Photo Album, Pal Park, Ball seals and Accessory Portrait screens.
+- **HeartGold:** built from the same source as a second game (see README).
+- **Saves:** plain 512 KiB `.sav`, compatible with DS cartridges and flashcarts, with rolling backups.
+
+## 2026-10
+
+- Audio and load-speed pass, faster battles and battle info (`pspoke-patches/0030`), first native boot on hardware, local wireless trade. Details in the archived dev log.

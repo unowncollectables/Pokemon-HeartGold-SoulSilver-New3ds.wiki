@@ -1,0 +1,1 @@
+[Home](Home) · [All documentation](Documentation-Library) · [Source](https://github.com/unowncollectables/Pokemon-HeartGold-SoulSilver-New3ds) · Snapshot `98cfe18`. Historical pages may describe superseded behavior.

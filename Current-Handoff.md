@@ -1,0 +1,89 @@
+> From [`HANDOFF.md`](https://github.com/unowncollectables/Pokemon-HeartGold-SoulSilver-New3ds/blob/98cfe184bec10c0d96b17210d65e5743ddd279e8/HANDOFF.md) at `98cfe18`.
+
+# Handoff (current state)
+
+Short on purpose. The old running notes (920 lines of per-run test results, 2026-10 to 2026-11-18) are kept in [docs/archive/HANDOFF-2026-11-18.md](docs--archive--HANDOFF-2026-11-18). Rules and file map: [AGENTS.md](Agent-and-Project-Conventions). What changed: [docs/CHANGELOG.md](docs--CHANGELOG).
+
+## State (2026-11-19)
+
+- Core game, battles, saves, 3D, Wide view, touch-screen Pokégear panel, GTS, Mystery Gift, Union Room trades and the Pokéwalker work on a New 3DS.
+- 60 fps push finished (#517-#540). Mono is about 60 fps. Stereo is near the ceiling because the GPU is busy the whole frame. Always on: GPU right eye, hidden-rows skip, 3D state cache, screen hand-off. Features that tested worse were removed.
+- Settings menu (L+R+Y) is trimmed for release: Debug and Render tabs are gone and the tuned 60 fps setup is the default (PR #541). New setups use the tuned defaults; existing config values still override them.
+- GTS network debug logging is off by default (build with `-DSS3DS_NET_LOG` to bring it back).
+- HeartGold is the same port built as a second game (see AGENTS.md section 12).
+- Sharp bottom text (2026-11-18; built and checked in LOTUS/CITnLO on 2026-11-19, broader hardware checks open): Bottom menu panel and settings text drawn at 320x240 instead of stretched. Settings > Display "Sharp text" (default ON).
+- Sharp game text (2026-11-19, patch 0289, unbuilt on hardware; cloud build + Azahar checked: dialogue, Yes/No, title menu, battle messages and buttons, party, summary with wide layout, bag): all game text windows on both screens drawn at the 3DS resolution (`ss3ds_gametext.c`, `gpuscale.c` gtDraw). Settings > Display "Sharp game text" (default ON, applies at once). If text goes missing or looks doubled: turn it OFF (the old text comes back at once) and send the log ([GTEXT] lines). Text in sprites (battle move names/PP, HP box names) is sharp too. Still DS-size: the HP box Lv/HP digits (box artwork, not the font).
+
+## Finder text layout (2026-11-19)
+
+- Finder header count and time buttons now have enough vertical room for the full native font. LIST rows and the paging footer have taller spacing; separators no longer cut through glyphs. Map controls and native map markers are hidden in LIST view, with their old touch rectangles cleared.
+- Checked in LOTUS/CITnLO with a corrected current-main game build: populated encounter chances, readable count/filter labels and list rows, page navigation and time filtering. `make check` and the platform link pass. A New 3DS check remains open.
+
+## Hunt stats screen, ZR (2026-11-19, platform only, unbuilt)
+
+- ZR in the field opens the HUNT STATS screen as an overlay like the battle Y screen (ss3ds_huntui.h, hsOpen/hsFrame/hsInput in render3ds.cpp, cy.field = true). The old modal loop that froze the game is gone.
+- Pages HUNT (one species: since last shiny, odds, chance bar with 50%/90% marks, encounters to go, pace per hour; Up/Down or vertical swipe = other species), TOTALS, TOP, RECENT, SHINY. Off switch: Settings "HUNT STATS (ZR)".
+- Pick and reset (same day): HUNT page buttons X: SET HUNT / UNPIN (pins that species as the hunt in hunt.txt `pinned=`; soft resets and time go to it whatever else is met), Y: ALL (Up/Down walks every species, to pin one not met yet), RESET (tap twice within 3 s, clears that species' counters). Host test tools/hunt_test.c covers the pin.
+- The game gets no buttons or touches while it is up (P3DS_CatchMask; panel touch, corner touch and menu button skip it too). It closes itself when the field ends or a menu takes the bottom screen.
+- Logs: `[HSTAT] stats screen opened`, `drew <page> page in N us`, `page`, `species`, `closed (...) after N ms, N field frames ran underneath`. Stuck keys after close or a stale bottom picture: look at cyTick / cyClose.
+- Preview: tools/catch_ui_preview.cpp writes `<prefix>_hstat_*.ppm`.
+
+## Upstream pspoke backports, part 1 (2026-11-19, patch 0290 + platform wrap, unbuilt)
+
+Fixes from upstream pspoke 7477648..95a99b0 that the 3DS stack was missing. Battle Frontier: Factory first battle jumped to 0 (e03aace), Battle Hall crashed every battle (7da56e7), between-battle rooms drew black because bank G ext palettes landed in bank H (41005bc; fixed here as a `GX_*LoadBGExtPltt` link wrap in `psp_ctru.c`, logs `[GX] BG ext palette bank G` up to 4 times). Battles: freeze when the last Pokemon faints with the foe (Self-Destruct/Explosion, e1e825a), frozen move animations from the SPL create-emitter arity (7d56c81; delete half was 0262). Already covered before: Transform MOSAIC byte write (0162/0163), Frontier seeds (0273, a superset of upstream's). Still to review: translator ABI (aa8be86, 331cc8a, 66da681 64-bit returns), wider ioreg lanes (b1b2a66), 174e199 field/menu paths, then pret.
+
+## Upstream pspoke backports, part 2 (2026-11-19, patch 0291 + Heap_Destroy wrap, unbuilt)
+
+- Translator calls with 64-bit or float values now use the real ARM layout (upstream 66da681, aa8be86, 331cc8a): Pal Pad friend code entry (String_atoi), digit boxes (ManagedSprite_SetAffineScale), sub_0203088C (14 call sites), GF_RTC_DateTimeToSec, OS_SetTick, String16_FormatUnsignedLongLong, ov01_02203F2C. The translator log (ss-maploader) prints one `maploader ABI` line listing them. Externals in arg-overrides.json keep their old binding; where upstream would stop the build, the old binding is kept and named instead.
+- Pal Pad > Register Friend Code crash on OK: `__wrap_Heap_Destroy` in psp_ctru.c clears the friend-code VBlank callback when heap 0x6C goes away (logs `[HEAP] heap 0x6C`).
+- PC Ball Capsule exited the game: overlay 57 is supported now (logs `[SS-OVERLAY] ov57 sinit`).
+- Checked, nothing missing: every seed upstream added (ice, mail, Dowsing MCHN, Move Reminder, Frontier...) is already reached by the 3DS translator closure; overlay_67.s was already seeded by 0263.
+- Left out on purpose: upstream hides Pokewalker, Mystery Gift, WFC and Wii options on the title menu (PSP has no wireless; the 3DS has them working). Wider register lanes (b1b2a66): Transform is already fixed by 0162/0163 and the rest would turn loud aborts on side-effect registers into silent writes. Vertex-chunk flush (95a99b0): the 3DS buffer is already 4x larger and the fix needs a header change in a compile-once object; revisit only if `[NATIVE-RENDER] vertex overflow` is ever seen.
+
+## pret/pokeheartgold review (2026-11-19, no code change)
+
+- Sources: slop 808283ee supplies all compiled C and the asm the translator reads; pret 0985e87 is only the asset member-order audit. pret head 4e95633 (580 commits on) is not used by the build.
+- The risky code is slop's 73 hand-written `#ifdef NONMATCHING` functions (crossprobe.py compiles with -DNONMATCHING); two of them were the Factory and Hall crashes fixed in 0290.
+- pret head has verified C for only 4 of the 73 (BattleHpBar_LoadResources, ov12_02264F44, ov12_02265054, Pokegear phone ov02_02251FDC): all behave the same as slop's. pret's new overlay 35 and 57 decompilations add nothing (slop's ov35 C is equivalent; ov57 is translated from asm, which is exact).
+- No pret migration or pin bump is needed. If a Frontier screen still misbehaves, the next suspects are the remaining overlay 80 NONMATCHING functions (ov80_0222A*, FrtCmd_179, ov80_02236BE4/C2C/C9C/E90, ov80_022371B0, ov80_02237334/7448); compare each with its asm.
+
+## Project wiki (2026-11-19)
+
+- `scripts/build_wiki.py` exports every tracked Markdown document, the full settings reference and license into an existing wiki clone or an external output folder, plus curated player guides, sidebar, footer and library index. It rewrites relative links and images to wiki pages or pinned source URLs, labels historical archives, and validates local page links. No ROM, save or game build is involved.
+- Player summaries follow current README/FAQ/release notes, including the single `.bak1`, current menu tabs, Ambient Weather OFF, and separate HeartGold testing limits. Review those summaries when refreshing from a newer main. Publication is a separate wiki Git push; see `docs/WIKI.md`.
+
+## Known open items
+
+- Poké Ball opening in battle can show a double image with the 3D slider up (issue #484 covers battle 3D depth).
+- Old-fill screens that were never re-laid out for Wide view: Pokéathlon, Photo Album, Hall of Fame, evolution, Battle Frontier.
+- Battle Frontier, Safari editors and Plaza screens were seeded but not opened on a console. The Wi-Fi Plaza shows a closed message. Wi-Fi Club minigames still stop.
+- Union Room battles need two consoles to test.
+- Normal play: leave "3D profile" and "GPU pass timing" OFF, log detail SHORT.
+
+## Soft-reset teardown (run 934)
+
+Select / L+R+START+SELECT soft reset in the field crashed (`pc` past `.text`, crumbs: engine-B `w-job` still running after main stopped). Root cause: platform workers (engine B / c1, g3thr, par) were never joined before heap/GPU teardown; SoftReset could also be re-entered via `sceKernelLoadExec` after `OS_ResetSystem`. Fix: SoftReset once-guard; `hardExit` joins render → g3thr → par before `ShutdownThreads` / `gfxExit`. Save sync/backup order unchanged. Device retest pending.
+
+## If X breaks, do Y (stability notes, 2026-11-18)
+
+Start with the device `log.txt` on the SD card (`sdmc:/3ds/soulsilver3ds/`); the owner pastes it. The run number at the top shows which build it came from. Never ask the owner to edit `config.txt`.
+
+- **Red "not in the 3DS port yet" screen (name in brackets), or `[SS-MISSING] name` in log.txt.** A game screen that is only reached through a pointer table was never translated. Fix it like 0141/0142/0271-0273: add the overlay's `.s` files to `seed-files.json` and drop its `Missing()` stubs (recipe: `docs/archive/MISSING_AUDIT.md` and the missing-screens notes), or, if the screen is not worth porting, close its entrance with a hook like `0274_wifi_closed` (toast + `[WIFI]` log line, command returns its "not started" result). Known closed (toast + `[WIFI]` log, no abort): the Goldenrod Global Terminal data counters, ScrCmd_662 (0274, still says "Wi-Fi Plaza"; the owner is working on making these work, so lift it when they do; the GTS desk is a different path and keeps working), and the Wi-Fi Plaza entrance, ScrCmd_663 (0285; overlays 45, 49, 91-93 are not ported). Both hooks are included in the current capture build; their entrances still need device coverage. The save is not touched by the trap: the game only writes on its own save command.
+- **Red "GAME CRASHED" screen.** Read the `[CRASH]` and `[CRUMB]` lines. `far=04xxxxxx` inside a libntr C function is a raw DS register passed as a pointer: wrap the callee (see `GXx_SetMasterBrightness_` in `ss3ds_glue.c`). `pc` far outside `.text` right after a reset or exit is a worker thread outliving teardown (run 934; `hardExit` joins render, g3thr, par first). Decode `pc` with `arm-none-eabi-addr2line -e soulsilver3ds.elf` from the same build (build number must match).
+- **"game stalled: no frame for 10 s" (red box from the watchdog).** The `[WATCHDOG]` lines name the lock holder and the last crumbs. Long waits that are on purpose (settings menu, followers.bin build, GTS login) already pause it; a new long blocking job must set a `P3DS_*` busy flag like `P3DS_NetBusy`.
+- **Game crashes only on a visible-wild battle or encounter.** Turn "Alive wild Pokemon" off in L+R+Y (Play tab) to confirm, then read the last `[WILD]` lines. Run 939 was a forced surf battle from the shore (fixed in 0284). The wild code lives in `scripts/ss3ds_hooks.d/0110_wildvis.py` (block `SS3DS-WILD-BEGIN`).
+- **Save problems.** Look for `[SAVE] backup ... ok` after each in-game save and at exit. `FAILED` means the SD card is full, locked or flaky; since 2026-11-18 a failed backup write leaves the existing `soulsilver.sav.bak1` untouched (only one backup is kept now; older bak2-8 are deleted after the next good backup) and shows one toast "SAVE BACKUP FAILED". Restore by copying a `.bak` over `soulsilver.sav` on the card (validate with `tools/ss_savecheck.py`). `soulsilver.sav` stays the raw 512 KiB image, byte-compatible with a DS cart or R4.
+- **Bottom-screen text missing, doubled or in the wrong place.** Turn Display > "Sharp text" OFF in L+R+Y to confirm (old stretched text comes back), then read the `[TEXT]` lines: "left in the DS picture" counts strings that something was drawn over, "texture FAILED" / "no memory" means the layer could not start and the text stayed in the DS picture.
+- **Build fails.** The owner's patch-builder pulls latest `main`. A leftover half-applied patch is handled by `scripts/bootstrap.sh`. A hook that logs "NOT applied" / "anchor not found" stops the build on purpose (patch 0159). Fix with a NEW numbered patch, never edit an applied one; check `ls pspoke-patches | tail` right before numbering.
+
+## README capture pass (2026-11-19)
+
+- Final screenshots use main `5e39a63` with the finder fix: 13 PNGs and a six-frame gallery GIF. Build, `make check`, link, screenshots, local documentation links and UTF-8 checks passed. Capture details and Jules's tool links are in [assets/screens/README.md](assets--screens--README).
+- Used copied saves for warps and a staged Groudon scene, with Feraligatr and Geodude in the scenic set. The live SD-card save and config still match their initial backup hashes.
+- A reused staging tree had absolute compiler/helper paths pointing to another checkout. Rebound those generated paths, rebuilt all hook objects, and verified populated finder chances and sub-area data. Keep generated caches with the checkout that created them.
+
+## Where the real information is
+
+- Device `log.txt` `[SS-MISSING]` lines show which game screens still trap. `docs/archive/MISSING_AUDIT.md` is archaeology only.
+- Next free patch number: check `ls pspoke-patches | tail` before numbering (0289 was the last at this writing).
+- Builds are made by the owner with the patch-builder tool, which pulls the latest `main`.
